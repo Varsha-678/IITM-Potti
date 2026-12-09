@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: iitm_whatsapp_portal_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: iitm_local_dev_password
+      POSTGRES_DB: iitm_whatsapp_portal
+    ports:
+      - "5433:5432"
+    volumes:
+      - iitm_portal_pgdata:/var/lib/postgresql/data
+
+volumes:
+  iitm_portal_pgdata:
+

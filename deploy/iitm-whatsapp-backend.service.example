@@ -1,0 +1,18 @@
+[Unit]
+Description=IIT Madras WhatsApp Registration FastAPI Service
+After=network.target postgresql.service
+
+[Service]
+User=user
+Group=user
+WorkingDirectory=/opt/iitm-whatsapp-portal/backend
+EnvironmentFile=/opt/iitm-whatsapp-portal/backend/.env
+# Note: In-app SlidingWindowRateLimiter and AdminLoginCooldownTracker are per-worker.
+# Use --workers 1 when relying on in-process cooldown state, OR keep Nginx limit_req_zone
+# in front of multiple workers (or back rate/cooldown state with a shared Redis/PostgreSQL store).
+ExecStart=/opt/iitm-whatsapp-portal/backend/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

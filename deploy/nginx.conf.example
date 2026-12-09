@@ -1,0 +1,64 @@
+# Sample Nginx reverse-proxy configuration for IITM VM (10.24.5.203)
+# Place inside /etc/nginx/sites-available/ (included in http {} on Ubuntu)
+# or split limit_req_zone into /etc/nginx/conf.d/. Test with `sudo nginx -t`.
+
+# Shared-memory zones enforce rate limits across all backend Uvicorn workers.
+limit_req_zone $binary_remote_addr zone=iitm_auth_limit:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=iitm_otp_limit:10m rate=5r/m;
+
+server {
+    listen 80;
+    server_name 10.24.5.203;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name 10.24.5.203;
+    limit_req_status 429;
+
+    # Institutional TLS certificates (update with actual paths on 10.24.5.203)
+    ssl_certificate     /etc/ssl/certs/iitm-portal.crt;
+    ssl_certificate_key /etc/ssl/private/iitm-portal.key;
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self';" always;
+
+    root /var/www/iitm-whatsapp-portal/frontend/dist;
+    index index.html;
+
+    location ~ ^/api/(login|admin/login)$ {
+        limit_req zone=iitm_auth_limit burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/api/user/(send-otp|verify-otp|reset-otp|resend-otp)$ {
+        limit_req zone=iitm_otp_limit burst=3 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
